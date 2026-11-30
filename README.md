@@ -4,6 +4,8 @@
 
 Web 和官方 Desktop 使用独立的 profile。下面的 `dsh plugin --profile web` 命令只适用于 Web；官方 Desktop 请在桌面应用的「设置 → 皮肤市场」或插件管理器中安装 npm 包 `@leon___/dsh-client-liang-intensity-skin`，安装后完全退出并重新打开 Desktop。不要把 Web profile 的安装结果当成 Desktop 已安装。
 
+npm 包：[`@leon___/dsh-client-liang-intensity-skin`](https://www.npmjs.com/package/@leon___/dsh-client-liang-intensity-skin)，对应仓库：[`kingOfSoySauce/dsh-liang-skin`](https://github.com/kingOfSoySauce/dsh-liang-skin)。
+
 - #### 方法一， 提示词安装：
 <details>
    <summary>&emsp;&emsp;点击展开提示词</summary>
@@ -18,7 +20,7 @@ Web 和官方 Desktop 使用独立的 profile。下面的 `dsh plugin --profile 
 3. 如果发现其他已启用的皮肤插件，列出它们并停在安装前，提醒我先停用；未经我确认不得修改任何 profile 文件，也不得执行安装。
 4. 如果没有冲突，明确说“未检测到其他已启用的皮肤插件”，然后执行：
 
-dsh plugin --profile web add 'github:kingOfSoySauce/dsh-liang-skin'
+dsh plugin --profile web add @leon___/dsh-client-liang-intensity-skin
 
 5. 安装后读取 web profile 的 package.json，确认 dependencies 和 dsh.profile.bundles 中都有 @leon___/dsh-client-liang-intensity-skin；再检查目标 package.json 的 dsh.client/dsh.bundle 声明和 liang-intensity-skin loader 注册项。任一缺失都要报告安装或注册失败。
 6. 告诉我如何重启 DSH Web。不要替我安装、停用或卸载其他皮肤。
@@ -103,29 +105,41 @@ Windows Desktop 用户如果仍然看到人物很淡、遮罩异常或滑块无�
 
 ## 命令安装
 
-需要先安装 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)；本轮已在 DSH Web `0.1.7-rc.2` 检查原生控件，macOS Desktop 由用户试用；Windows Desktop 仍需更新后的实机反馈。安装本身可以在 DSH 运行时执行（只改动磁盘配置），重启后生效。三种方式任选其一：
+需要先安装 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)；本轮已在 DSH Web `0.1.7-rc.2` 检查原生控件，macOS Desktop 由用户试用；Windows Desktop 仍需更新后的实机反馈。安装本身可以在 DSH 运行时执行（只改动磁盘配置），重启后生效。四种方式任选其一：
 
 > 安装前请确保已关闭其他皮肤插件，避免冲突。
 
-### 方式一：从 GitHub 安装最新版（推荐）
+### 方式一：从 npm 安装（推荐）
+
+npm registry 上提供的是预构建包，不需要访问 GitHub，安装时也不会执行构建脚本：
+
+```sh
+dsh plugin --profile web add @leon___/dsh-client-liang-intensity-skin
+dsh --profile web --dump-config | grep -B1 -A2 liang-intensity
+```
+
+默认安装 npm 上的最新版本；需要固定版本时在包名后加 `@` 和版本号，例如 `@leon___/dsh-client-liang-intensity-skin@0.1.21`。
+
+### 方式二：从 GitHub 安装最新版
 
 ```sh
 dsh plugin --profile web add 'github:kingOfSoySauce/dsh-liang-skin'
 dsh --profile web --dump-config | grep -B1 -A2 liang-intensity
 ```
 
-### 方式二：从 GitHub Release tarball 安装
+### 方式三：从 tarball 安装
 
-从本仓库 [Releases](https://github.com/kingOfSoySauce/dsh-liang-skin/releases) 页面下载 `leon___-dsh-client-liang-intensity-skin-0.1.11.tgz`（包内已包含构建好的 `lib/client.js`，安装时不需要执行任何 prepare 脚本），然后：
+从本仓库 [Releases](https://github.com/kingOfSoySauce/dsh-liang-skin/releases) 页面下载 `leon___-dsh-client-liang-intensity-skin-<版本>.tgz`，或从 npm registry 直接下载对应版本（GitHub Release 附件目前最新为 `0.1.12`，`0.1.13` 起只发布到 npm）。包内已包含构建好的 `lib/client.js`，安装时不需要执行任何 prepare 脚本。以 npm registry 上的 `0.1.21` 为例：
 
 ```sh
-dsh plugin --profile web add ./leon___-dsh-client-liang-intensity-skin-0.1.11.tgz
+curl -L -o dsh-client-liang-intensity-skin-0.1.21.tgz \
+  "https://registry.npmjs.org/@leon___/dsh-client-liang-intensity-skin/-/dsh-client-liang-intensity-skin-0.1.21.tgz"
+dsh plugin --profile web add ./dsh-client-liang-intensity-skin-0.1.21.tgz
 ```
-
 
 适合不方便走 git 的环境；相对路径按你运行命令的目录解析。
 
-### 方式三：克隆后从本地路径安装（开发迭代）
+### 方式四：克隆后从本地路径安装（开发迭代）
 
 ```sh
 git clone https://github.com/kingOfSoySauce/dsh-liang-skin.git
@@ -158,7 +172,7 @@ dsh plugin --profile web remove @leon___/dsh-client-liang-intensity-skin
 ### 常见问题
 
 - **pnpm 阻止构建脚本**：pnpm ≥ 10 默认不执行第三方依赖的 build/prepare 脚本。当前皮肤没有 prepare 脚本，正常不会触发；若 pnpm 安装失败并给出提示，按 dsh 打印的说明在 `~/.dsh/profiles/web/pnpm-workspace.yaml` 的 `allowBuilds` 下加入对应 key 后重试。
-- **网络**：方式一需要能访问 github.com（pnpm 经 codeload 拉取）；方式二只需能下载 GitHub Release 附件。
+- **网络**：方式一只需要能访问 npm registry（可用国内镜像，例如在 `~/.npmrc` 配置 `registry=https://registry.npmmirror.com`）；方式二需要能访问 github.com（pnpm 经 codeload 拉取）；方式三从 GitHub Release 下载需要 github.com，从 npm registry 下载则只需要 registry。
 - **pnpm 缺失**：`dsh plugin` 依赖 PATH 里的 pnpm，缺失时会明确提示。
 - **端口占用**：`dsh web` 默认监听 3080（可用 `--port` 修改），重启前确认旧进程已退出。
 

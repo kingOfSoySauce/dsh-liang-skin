@@ -28,6 +28,7 @@ import {
   PREVIEW_MAX_FRAME,
   MAX_LEVEL,
   TEAM_NODE_ID,
+  clampFrame,
   frameForLevel,
   snapFrame,
   frameForEffort,
@@ -569,6 +570,9 @@ function LiangEffortSlider({
   const dragging = useRef(false);
   const dragStartFrame = useRef(frame);
   const dragStartSelection = useRef(selectionKey);
+  const rangeRef = useRef<HTMLInputElement | null>(null);
+  const activePointer = useRef<number | null>(null);
+  const pointerFrame = useRef(frame);
   const enabled = skin.enabled && available;
 
   const cancelInteraction = useCallback(() => {
@@ -670,12 +674,99 @@ function LiangEffortSlider({
     }
   };
 
+  // Native range thumbs only accept a drag that starts on the thumb itself and
+  // iOS Safari ignores track taps entirely, so touching the 13px thumb in a
+  // 28px row reads as "the slider is dead" on a tablet. Drive the gesture from
+  // pointer coordinates instead: a tap or drag anywhere on the control previews
+  // that position, pointer capture keeps the gesture alive outside the row, and
+  // `touch-action: none` (skin.css) stops the browser from claiming it as a
+  // scroll. The underlying <input type=range> is kept for keyboard/screen
+  // reader semantics and host styling.
+  const previewAt = (clientX: number) => {
+    const input = rangeRef.current;
+    if (input === null) return;
+    const rect = input.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    // Mirror the native geometry: the thumb centre travels between the track
+    // ends inset by its radius (13px thumb => 6.5px), so the thumb lands under
+    // the finger instead of drifting by half a thumb.
+    const inset = 6.5;
+    const usable = Math.max(1, rect.width - inset * 2);
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left - inset) / usable));
+    const raw = ratio * PREVIEW_MAX_FRAME;
+    const next = clampFrame(fine ? snapFrame(raw) : raw);
+    pointerFrame.current = next;
+    setFrame(next);
+    presenter.setFrame(next);
+  };
+
+  const beginPointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointer.current !== null) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const input = rangeRef.current;
+    if (input === null || input.disabled) return;
+    activePointer.current = event.pointerId;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is an optimisation, never a requirement.
+    }
+    // Own the gesture: no native thumb drag, no scroll, no text selection.
+    event.preventDefault();
+    if (event.pointerType !== "mouse") event.stopPropagation();
+    dragging.current = true;
+    dragStartFrame.current = frame;
+    dragStartSelection.current = selectionKey;
+    pointerFrame.current = frame;
+    setInteracting(true);
+    presenter.setPreviewing(true);
+    // Touch keeps the input unfocused on purpose: focusing is what makes iOS
+    // swallow the following drag, and the slider already has aria-valuetext.
+    if (event.pointerType === "mouse") input.focus({ preventScroll: true });
+    previewAt(event.clientX);
+  };
+
+  const movePointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointer.current !== event.pointerId || !dragging.current) return;
+    event.preventDefault();
+    previewAt(event.clientX);
+  };
+
+  const endPointerDrag = (event: React.PointerEvent<HTMLDivElement>, commitValue: boolean) => {
+    if (activePointer.current !== event.pointerId) return;
+    activePointer.current = null;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // The browser may already have released the capture.
+    }
+    if (!dragging.current) return;
+    setInteracting(false);
+    presenter.setPreviewing(false);
+    if (!commitValue) {
+      cancelInteraction();
+      return;
+    }
+    dragging.current = false;
+    void commit(pointerFrame.current);
+  };
+
   return (
     <div
       className="liang-effort-control"
       data-plugin={PACKAGE_ID}
       data-state={failed ? "error" : pending ? "pending" : "ready"}
       title={bindEffort ? previewNode?.name : undefined}
+      onPointerDown={beginPointerDrag}
+      onPointerMove={movePointerDrag}
+      onPointerUp={(event) => endPointerDrag(event, true)}
+      onPointerCancel={(event) => endPointerDrag(event, false)}
+      onLostPointerCapture={(event) => {
+        // The browser only steals capture on its own for an abnormal end
+        // (touch cancelled by the OS, element torn down); revert the preview
+        // instead of submitting a value the user never released.
+        if (activePointer.current === event.pointerId) endPointerDrag(event, false);
+      }}
     >
       {interacting && (
         <output
@@ -699,6 +790,7 @@ function LiangEffortSlider({
         ))}
       </div>
       <input
+        ref={rangeRef}
         className="liang-effort-control__range"
         type="range"
         min={0}
@@ -708,25 +800,12 @@ function LiangEffortSlider({
         disabled={pending || state.status === "selecting"}
         aria-label={bindEffort ? "思考等级" : "皮肤进度"}
         aria-valuetext={bindEffort ? previewNode?.name ?? "" : tooltipLabel}
-        onPointerDown={() => {
-          dragging.current = true;
-          dragStartFrame.current = frame;
-          dragStartSelection.current = selectionKey;
-          setInteracting(true);
-          presenter.setPreviewing(true);
-        }}
         onInput={(event) => {
           dragging.current = true;
           const next = Number(event.currentTarget.value);
           setFrame(next);
           presenter.setFrame(next);
         }}
-        onPointerUp={(event) => {
-          setInteracting(false);
-          presenter.setPreviewing(false);
-          void commit(Number(event.currentTarget.value));
-        }}
-        onPointerCancel={cancelInteraction}
         onKeyUp={(event) => {
           setInteracting(false);
           presenter.setPreviewing(false);

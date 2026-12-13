@@ -371,6 +371,15 @@ body[data-liang-skin="on"] .dshRemoteInlineSignIn > .dshRemoteServiceAddress:has
   align-items: center;
   margin: 0 3px;
   overflow: visible;
+  /* The skin drives the slider from pointer coordinates (index.tsx): the
+     browser must not claim a touch that starts here as page panning/zoom, nor
+     run its own range-drag with a different value model. Without this, iPadOS
+     Safari starts scrolling and the 13px native thumb is effectively unusable. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: ew-resize;
 }
 
 body[data-liang-skin="on"] .liang-effort-control {
@@ -446,7 +455,13 @@ body[data-liang-skin="on"] .liang-effort-control {
   cursor: ew-resize;
   appearance: none;
   background: transparent;
-  touch-action: pan-y;
+  /* Belt and braces with the control wrapper: no native panning/zooming. */
+  touch-action: none;
+  /* The wrapper owns the gesture. Leaving the native range hit-testable would
+     let iOS go back to its 13px thumb-only touch tracking (and fire
+     pointercancel into our drag); the input stays focusable and keeps its
+     role/valuetext for keyboard and assistive tech. */
+  pointer-events: none;
 }
 
 .liang-effort-control__range:disabled {
@@ -503,6 +518,17 @@ body[data-liang-skin="on"] .liang-effort-control__range::-webkit-slider-thumb {
 
 .liang-effort-control[data-state="error"] {
   --liang-control-accent: var(--dsw-alias-state-error-primary, #e43c3c);
+}
+
+/* A fingertip is roughly 9 mm, so a 28px row is a marginal target even with
+   tap-to-seek. Expand only the touch hit slop vertically; the visible layout
+   stays 28px and desktop hover/click geometry is untouched. */
+@media (pointer: coarse) {
+  .liang-effort-control::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
 }
 
 @media (max-width: 760px) {

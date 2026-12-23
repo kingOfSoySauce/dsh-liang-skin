@@ -29,6 +29,7 @@ describe("optional portrait motion", () => {
     const effect = createPortraitMotion(root);
     expect(root.dataset.motion).toBe("on");
     expect(root.dataset.motionState).toBe("idle");
+    expect(root.style.getPropertyValue("--liang-motion-scale")).toBe("1");
     expect(root.style.getPropertyValue("--liang-motion-opacity")).toBe("0.32");
     effect.setRunning(true);
     expect(root.dataset.motionState).toBe("running");
@@ -39,6 +40,7 @@ describe("optional portrait motion", () => {
     expect(root.style.getPropertyValue("--liang-motion-opacity")).toBe("1");
     effect.setPreviewing(false);
     expect(root.dataset.motionState).toBe("idle");
+    expect(root.style.getPropertyValue("--liang-motion-scale")).toBe("1");
     effect.dispose();
     expect(root.dataset.motion).toBeUndefined();
     expect(root.dataset.motionState).toBeUndefined();

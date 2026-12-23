@@ -7,7 +7,7 @@ export interface PortraitMotionHandle {
 type MotionState = "idle" | "running" | "preview";
 
 const PRESETS = {
-  idle: { opacity: "0.32", scale: "0.9" },
+  idle: { opacity: "0.32", scale: "1" },
   running: { opacity: "0.69", scale: "1" },
   preview: { opacity: "1", scale: "1" },
 } as const;
